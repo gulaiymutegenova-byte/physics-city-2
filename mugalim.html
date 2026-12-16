@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Physics City: мұғалім беті</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1fb;color:#2b1b4d;font:16px/1.45 system-ui,sans-serif;padding:16px}
+main{max-width:860px;margin:0 auto}h1{font-size:22px;margin:4px 0 12px}h2{font-size:18px;margin:14px 0 8px}
+input,button{font:700 16px system-ui,sans-serif;border-radius:10px}
+input{width:100%;padding:13px;border:2px solid #b9aee6}
+button{border:2px solid #6a4fd0;background:#fff;color:#2b1b4d;padding:10px 12px;cursor:pointer}
+button.on,#ok{background:#6a4fd0;color:#fff}#ok{width:100%;margin-top:8px;padding:14px}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.wrap{overflow-x:auto;background:#fff;border-radius:12px}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #e4defa;padding:9px 8px;text-align:left;vertical-align:top}
+th{background:#ece7fb;font-size:14px}.n{text-align:center;white-space:nowrap}
+</style></head><body><main>
+<h1>👩‍🏫 Оқушылар нәтижесі</h1>
+<div id="login"><label for="pw"><b>Мұғалім құпиясөзі</b></label><input type="password" id="pw" inputmode="numeric" autocomplete="off"><button id="ok">Көрсету</button></div>
+<p id="when" aria-live="polite"></p><div id="tabs"></div><div id="out"></div>
+</main><script>
+const API="https://script.google.com/macros/s/AKfycbwO1SR8GqsvAtADEJGO1nlDW_gAiELp0ErcROxNZhaGS0z5IS4mkkVmcjkyYRqsDP6ZNA/exec",D=[["🚆", "Вокзал", "Инерция құбылысы"], ["💪", "Күш алаңы", "Күш"], ["🗼", "Биік мұнара", "Тартылыс құбылысы. Ауырлық күші. Салмақ"], ["🛠️", "Шеберхана", "Деформация"], ["🏗️", "Құрылыс алаңы", "Серпімділік күші. Гук заңы"], ["🚗", "Көлік жолы", "Үйкеліс күші"], ["⚓", "Порт", "Бір түзудің бойымен денеге әрекет ететін күштерді қосу"], ["⚛️", "Зерттеу институты", "Қатты денелердің, сұйықтар мен газдардың молекулалық құрылымы"], ["🎿", "Қар алаңы", "Қатты денелердің қысымы"], ["⛲", "Субұрқақ алаңы", "Сұйықтар мен газдардағы қысым. Паскаль заңы"], ["🚰", "Су мұнарасы", "Қатынас ыдыстар"], ["🚙", "Автосервис", "Гидравликалық мәшинелер"], ["🎈", "Әуе шары алаңы", "Атмосфералық қысым. Атмосфералық қысымды өлшеу"], ["🔧", "Сорғы стансасы", "Манометрлер. Сорғылар"], ["🚢", "Кеме айлағы", "Кері итеруші күш. Архимед заңы"]];
+const $=s=>document.querySelector(s);
+let pass='',timer=0,tab='V',list=[];
+const el=(tag,text,parent,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;parent.appendChild(n);return n};
+const kind=k=>k===1?'тәжірибе':k===4?'сәйкестендіру':k===7?'топтастыру':k+'-сұрақ';
+/* one row per student; for every district keep the latest finished result */
+function merge(rows){
+  const m=new Map();
+  rows.forEach(r=>{
+    const key=(r[1]+'|'+r[2]).toLowerCase();
+    const s=m.get(key)||{name:r[1],cls:r[2],d:D.map(()=>null),fin:null};m.set(key,s);s.name=r[1];s.cls=r[2];
+    const f=String(r[4]).match(/\nҚорытынды тест: (\d+)\/20/);if(f)s.fin=Math.max(s.fin||0,+f[1]);
+    String(r[4]).split('\n').forEach(line=>D.forEach((d,i)=>{
+      const head=(i+1)+'. '+d[2]+': ';if(!line.startsWith(head))return;
+      let rest=line.slice(head.length),said='';
+      const at=rest.indexOf(' | оқушы атағаны: ');
+      if(at>=0){said=rest.slice(at+' | оқушы атағаны: '.length);rest=rest.slice(0,at)}
+      const sc=rest.match(/^(\d+)\/10/);if(!sc)return;
+      const bad=rest.match(/\(қате: ([\d, ]+)-тапсырма\)/);
+      s.d[i]={score:+sc[1],bad:bad?bad[1].split(',').map(x=>kind(+x)).join(', '):'',said,time:r[0]};
+    }));
+  });
+  return [...m.values()].sort((a,b)=>String(a.cls).localeCompare(String(b.cls))||String(a.name).localeCompare(String(b.name)));
+}
+const CH={V:{name:'V тарау',from:0,to:7},VI:{name:'VI тарау «Қысым»',from:7,to:15}};
+function draw(){
+  const tabs=$('#tabs');tabs.textContent='';
+  [['V','📘 V тарау'],['VI','🌊 VI тарау'],...D.map((d,i)=>[i,(i+1)+'. '+d[0]+' '+d[1]])].forEach(([k,x])=>{const b=el('button',x,tabs,tab===k?'on':'');b.onclick=()=>{tab=k;draw()}});
+  const out=$('#out');out.textContent='';
+  const c=CH[tab];
+  el('h2',c?c.name+': барлық аудан':D[tab][1]+': '+D[tab][2],out);
+  const rows=c?list.filter(s=>s.d.slice(c.from,c.to).some(Boolean)||(tab==='V'&&s.fin!==null)):list.filter(s=>s.d[tab]);
+  if(!rows.length)return el('p','Әзірге нәтиже жоқ. Оқушы бір ауданды соңына дейін өткенде осында шығады.',out);
+  const t=el('table',undefined,el('div',undefined,out,'wrap')),h=el('tr',undefined,t);
+  const head=c?['Аты-жөні','Сыныбы',...D.slice(c.from,c.to).map((d,i)=>(c.from+i+1)+' '+d[0]),'Барлығы',...(tab==='V'?['Қорытынды тест']:[])]:['Аты-жөні','Сыныбы','Балл','Қате кеткен жері','Оқушы атаған тақырып','Уақыты'];
+  head.forEach(x=>el('th',x,h));
+  rows.forEach(s=>{
+    const tr=el('tr',undefined,t);el('td',s.name,tr);el('td',s.cls,tr);
+    if(c){const part=s.d.slice(c.from,c.to);part.forEach(x=>el('td',x?x.score:'–',tr,'n'));el('td',part.reduce((a,x)=>a+(x?x.score:0),0)+' / '+part.length*10,tr,'n');if(tab==='V')el('td',s.fin===null?'–':s.fin+' / 20',tr,'n')}
+    else{const x=s.d[tab];el('td',x.score+' / 10',tr,'n');el('td',x.bad||'қатесі жоқ',tr);el('td',x.said||'–',tr);el('td',x.time,tr)}
+  });
+}
+function load(){
+  fetch(API+'?key='+encodeURIComponent(pass)).then(r=>r.json()).then(d=>{
+    if(d.error){clearInterval(timer);$('#when').textContent='Құпиясөз қате.';return}
+    list=merge(d.rows);$('#login').hidden=true;draw();
+    $('#when').textContent='Жаңартылды: '+new Date().toLocaleTimeString('ru-RU')+' · өзі жаңарып тұрады';
+  }).catch(()=>$('#when').textContent='Байланыс жоқ. Интернетті тексер.');
+}
+$('#ok').onclick=()=>{pass=$('#pw').value.trim();if(!pass)return;$('#when').textContent='Жүктеліп жатыр…';clearInterval(timer);load();timer=setInterval(load,15000)};
+$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#ok').click()};
+</script></body></html>
